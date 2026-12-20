@@ -1,0 +1,35 @@
+name: Price check
+
+on:
+  schedule:
+    # 9 am, 1 pm and 7 pm Eastern (times are UTC)
+    - cron: "0 14 * * *"
+    - cron: "0 18 * * *"
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency: price-check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Best Buy price
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRICE_LOG: data/price_log.csv
+        run: python3 check_price.py
+
+      - name: Save price log
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/price_log.csv || true
+          git diff --cached --quiet || (git commit -m "Log price check" && git push)
