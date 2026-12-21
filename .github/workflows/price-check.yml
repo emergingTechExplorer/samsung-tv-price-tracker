@@ -2,10 +2,10 @@ name: Price check
 
 on:
   schedule:
-    # 9 am, 1 pm and 7 pm Eastern (times are UTC)
-    - cron: "0 14 * * *"
-    - cron: "0 18 * * *"
-    - cron: "0 0 * * *"
+    # 9 am, 1 pm and 7 pm Mountain (times are UTC)
+    - cron: "0 16 * * *"
+    - cron: "0 20 * * *"
+    - cron: "0 2 * * *"
   workflow_dispatch:
 
 permissions:

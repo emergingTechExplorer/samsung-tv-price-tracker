@@ -15,7 +15,7 @@ import re
 import subprocess
 import sys
 import urllib.request
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 SKU = "19779750"
@@ -54,7 +54,7 @@ def log_row(*row) -> None:
         w = csv.writer(f)
         if new_file:
             w.writerow(["checked_at", "current_price", "regular_price", "sale_ends", "note"])
-        w.writerow([datetime.now().isoformat(timespec="minutes"), *row])
+        w.writerow([datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), *row])  # UTC
 
 
 def gh(*args: str) -> str:

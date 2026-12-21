@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV price protection</title>
+<meta name="description" content="Tracks the Best Buy Canada price of a Samsung M70H 65-inch TV during its 30-day price-protection window.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#e7e4df,#171513);--ink:light-dark(#111,#ece9e4);--muted:light-dark(#5d5852,#a39d95);
+  --panel:light-dark(#fff,#221f1c);--rule:light-dark(#cfcac3,#3a3631);--accent:light-dark(#c8371e,#ef5a3e)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:28px 20px 48px}
+a{color:inherit;text-decoration-color:var(--accent);text-underline-offset:3px}
+.kicker{color:var(--muted);font-size:15px;margin:0 0 6px}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0 0 10px;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 24px}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--rule);margin-bottom:24px}
+.fig{padding:14px 14px 16px 0}
+.fig+.fig{padding-left:14px;border-left:1px solid var(--rule)}
+.fig b{display:block;font-size:clamp(26px,4vw,38px);line-height:1.1;font-weight:700}
+.fig span{color:var(--muted);font-size:14px}
+.fig.hot b{color:var(--accent)}
+.bar{height:6px;background:var(--rule);margin-top:8px}.bar i{display:block;height:100%;background:var(--ink)}
+.panel{background:var(--panel);padding:18px 18px 10px;margin-bottom:24px}
+.panel h2{font-size:20px;margin:0 0 4px}
+.panel p{margin:0 0 10px;color:var(--muted);font-size:15px}
+svg{display:block;width:100%;height:320px;overflow:visible}
+svg text{fill:var(--muted);font:13px "Schibsted Grotesk",system-ui,sans-serif}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:500;color:var(--muted);font-size:14px;border-bottom:2px solid var(--ink);padding:6px 8px 6px 0}
+td{border-bottom:1px solid var(--rule);padding:8px 8px 8px 0}
+td.drop{color:var(--accent);font-weight:700}
+.links{display:flex;flex-wrap:wrap;gap:8px 24px;color:var(--muted);font-size:15px}
+.err{color:var(--accent)}
+@media(max-width:700px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig:nth-child(3){padding-left:0;border-left:0}.fig:nth-child(n+3){border-top:1px solid var(--rule)}svg{height:260px}}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">Samsung M70H 65″ · Best Buy Canada · price protection</p>
+  <h1 id="headline">Loading the latest price…</h1>
+  <p class="sub" id="sub">Checked three times a day by GitHub Actions.</p>
+
+  <section class="figs">
+    <div class="fig" id="f-now"><b>–</b><span>Price now</span></div>
+    <div class="fig"><b id="f-paid">–</b><span>You paid, before tax</span></div>
+    <div class="fig" id="f-claim"><b>–</b><span>You could claim</span></div>
+    <div class="fig"><b id="f-days">–</b><span id="f-days-l">Days of protection left</span><div class="bar"><i id="f-bar" style="width:0"></i></div></div>
+  </section>
+
+  <section class="panel">
+    <h2>Price over the 30-day window</h2>
+    <p id="chart-note">Any time the red line dips below your price, you can claim the difference.</p>
+    <svg id="chart" role="img" aria-label="Price history chart"></svg>
+  </section>
+
+  <section class="panel">
+    <h2>Recent checks</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Checked</th><th>Price</th><th>Regular</th><th>Result</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+
+  <nav class="links">
+    <a href="https://www.bestbuy.ca/en-ca/product/19779750">Product on Best Buy</a>
+    <a href="https://github.com/emergingTechExplorer/samsung-tv-price-tracker/issues?q=label%3Aprice-drop">Price-drop alerts</a>
+    <a href="data/price_log.csv">Raw price log</a>
+  </nav>
+</main>
+
+<script>
+{
+const PAID = 699.99;
+const START = new Date(2026, 11, 19);          // purchase day (local)
+const LAST_DAY = new Date(2027, 0, 18);        // last day of protection
+const END = new Date(2027, 0, 19);             // end of that day
+const $ = id => document.getElementById(id);
+const money = n => '$' + n.toLocaleString('en-CA', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when = d => d.toLocaleString('en-CA', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+
+function parseCSV(text) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { f += '"'; i++; } else if (c === '"') q = false; else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(Boolean));
+}
+
+let checks = [];
+
+function draw() {
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight;
+  if (!W) return;
+  const pts = checks.filter(c => c.price != null);
+  const m = {l: 52, r: 12, t: 14, b: 28};
+  const vals = [PAID, ...pts.map(p => p.price), ...pts.map(p => p.regular).filter(Boolean)];
+  const lo = Math.floor((Math.min(...vals) - 40) / 50) * 50, hi = Math.ceil((Math.max(...vals) + 20) / 50) * 50;
+  const x = d => m.l + (d - START) / (END - START) * (W - m.l - m.r);
+  const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  let s = '';
+  for (let v = lo; v <= hi; v += 50)
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">$${v}</text>`;
+  const step = W < 500 ? 10 : 5;
+  for (let i = 0; i <= 30; i += step) {
+    const d = new Date(START); d.setDate(d.getDate() + i);
+    s += `<text x="${x(d)}" y="${H - 6}" text-anchor="middle">${d.toLocaleDateString('en-CA', {month: 'short', day: 'numeric'})}</text>`;
+  }
+  const now = new Date();
+  if (now < END) s += `<line x1="${x(now)}" x2="${x(now)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--muted)" stroke-dasharray="2 4"/><text x="${x(now) + 6}" y="${m.t + 12}">today</text>`;
+  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(PAID)}" y2="${y(PAID)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="6 5"/>`;
+  s += `<text x="${W - m.r}" y="${y(PAID) - 7}" text-anchor="end" style="fill:var(--ink)">you paid ${money(PAID)}</text>`;
+  if (pts.length) {
+    let path = '', prev = null;
+    for (const p of pts) {
+      path += prev == null ? `M${x(p.t)},${y(p.price)}` : `H${x(p.t)}V${y(p.price)}`;
+      prev = p.price;
+    }
+    const last = pts[pts.length - 1];
+    path += `H${x(now < END ? now : END)}`;
+    s += `<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>`;
+    s += `<circle cx="${x(last.t)}" cy="${y(last.price)}" r="5" fill="var(--accent)"/>`;
+  }
+  svg.innerHTML = s;
+}
+
+function render() {
+  const pts = checks.filter(c => c.price != null);
+  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+  const daysLeft = Math.max(0, Math.round((LAST_DAY - today0) / 864e5));
+  $('f-paid').textContent = money(PAID);
+  $('f-days').textContent = daysLeft;
+  $('f-bar').style.width = (daysLeft / 30 * 100) + '%';
+  if (daysLeft === 0 && today0 > LAST_DAY) $('f-days-l').textContent = 'Protection has ended';
+
+  if (!pts.length) { $('headline').textContent = 'No price checks yet'; return; }
+  const last = pts[pts.length - 1];
+  const low = Math.min(...pts.map(p => p.price));
+  const claim = Math.max(0, PAID - last.price);
+  const best = Math.max(0, PAID - low);
+
+  $('f-now').querySelector('b').textContent = money(last.price);
+  $('f-claim').querySelector('b').textContent = money(claim);
+  $('f-claim').classList.toggle('hot', claim > 0);
+  if (claim > 0) {
+    $('headline').textContent = `Price dropped ${money(claim)} — claim it by Jan 18`;
+  } else if (best > 0) {
+    $('headline').textContent = `Back up to ${money(last.price)} — it dipped to ${money(low)} earlier`;
+  } else {
+    $('headline').textContent = last.price > PAID ? `No drop — it's now ${money(last.price)}` : `No drop yet — still ${money(last.price)}`;
+  }
+  let sub = `Last checked ${when(last.t)} · checked three times a day.`;
+  if (last.saleEnds) {
+    const se = new Date(last.saleEnds.replace(/(\d{4})-(\d\d)-(\d\d).*/, '$1/$2/$3'));
+    if (!isNaN(se) && se >= today0) sub += ` Current sale ends ${se.toLocaleDateString('en-CA', {month: 'short', day: 'numeric'})}.`;
+  }
+  $('sub').textContent = sub;
+  if (claim > 0) $('chart-note').textContent = `Contact Best Buy with your receipt to get ${money(claim)} back (plus tax).`;
+
+  $('rows').innerHTML = checks.slice(-15).reverse().map(c => {
+    const drop = c.price != null && c.price < PAID;
+    const result = c.price == null ? 'Check failed' : drop ? `Drop: ${money(PAID - c.price)}` : 'No drop';
+    return `<tr><td>${esc(when(c.t))}</td><td>${c.price == null ? '–' : esc(money(c.price))}</td><td>${c.regular ? esc(money(c.regular)) : '–'}</td><td class="${drop ? 'drop' : ''}">${esc(result)}</td></tr>`;
+  }).join('');
+  draw();
+}
+
+const chartObserver = new ResizeObserver(draw);
+chartObserver.observe($('chart'));
+
+fetch('data/price_log.csv', {cache: 'no-store'})
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+  .then(text => {
+    const [, ...rows] = parseCSV(text);
+    checks = rows.map(([at, price, regular, saleEnds]) => ({
+      t: new Date(at),
+      price: price === '' ? null : Number(price),
+      regular: regular === '' ? null : Number(regular),
+      saleEnds
+    })).filter(c => !isNaN(c.t)).sort((a, b) => a.t - b.t);
+    render();
+  })
+  .catch(e => {
+    $('headline').textContent = 'Couldn’t load the price log';
+    $('headline').classList.add('err');
+    $('sub').textContent = 'Try reloading in a minute. (' + e.message + ')';
+    render();
+  });
+}
+</script>
+</body>
+</html>
