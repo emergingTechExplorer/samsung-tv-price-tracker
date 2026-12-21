@@ -1,5 +1,3 @@
-# Local Mac copies (symlinks into ~/Library/Application Support)
 /price_log.csv
-/tracker.log
 .DS_Store
 /.claude/

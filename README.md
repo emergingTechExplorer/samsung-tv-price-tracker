@@ -1,5 +1,7 @@
 # Samsung TV price tracker
 
+**Live page:** https://emergingtechexplorer.github.io/samsung-tv-price-tracker/
+
 Watches the Best Buy Canada price of the Samsung M70H 65" (SKU 19779750) during the
 30-day price-protection window (bought Dec 19, 2026 for $699.99, protection ends Jan 18, 2027).
 
